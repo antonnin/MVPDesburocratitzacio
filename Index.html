@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <?!= include('CSS'); ?>
+  </head>
+  <body class="bg-slate-50 text-slate-800 font-sans min-h-screen">
+    
+    <!-- Capçalera Executiva -->
+    <header class="bg-[#1F4E78] text-white p-4 shadow-md">
+      <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <div>
+          <h1 class="text-xl font-bold">Gestió Econòmica i Facturació</h1>
+          <p class="text-xs text-blue-200">Centre Educatiu Públic — Workspace XTEC</p>
+        </div>
+        <button onclick="executarExportacioEsfera()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-lg text-sm shadow flex items-center gap-2">
+          📥 Exportar CSV Esfera
+        </button>
+      </div>
+    </header>
+
+    <!-- Contingut Principal -->
+    <main class="max-w-7xl mx-auto p-6 space-y-6">
+      
+      <!-- Quadre de Comandament Executiu -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4" id="cardsContainer">
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+          <p class="text-xs text-slate-500 font-medium">Factures Pendents</p>
+          <p class="text-2xl font-bold text-amber-600" id="cardPendents">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+          <p class="text-xs text-slate-500 font-medium">Incidències Actives</p>
+          <p class="text-2xl font-bold text-rose-600" id="cardIncidencies">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+          <p class="text-xs text-slate-500 font-medium">Executat PROA+ Motxilles</p>
+          <p class="text-2xl font-bold text-blue-700" id="cardProa">0,00 €</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+          <p class="text-xs text-slate-500 font-medium">Total Despesa Executada</p>
+          <p class="text-2xl font-bold text-slate-800" id="cardTotal">0,00 €</p>
+        </div>
+      </div>
+
+      <!-- Taula de Factures -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-100">
+          <h2 class="font-bold text-slate-700">Factures Pendents de Validació / Incidència</h2>
+          <button onclick="carregarDades()" class="text-xs text-blue-600 hover:underline">🔄 Actualitzar</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs text-slate-600">
+            <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-semibold border-b">
+              <tr>
+                <th class="p-3">Data</th>
+                <th class="p-3">NIF / Proveïdor</th>
+                <th class="p-3">Factura</th>
+                <th class="p-3">Concepte (OIA-43)</th>
+                <th class="p-3">Import</th>
+                <th class="p-3">Partida Pressupostària</th>
+                <th class="p-3">Estat</th>
+                <th class="p-3 text-center">Accions</th>
+              </tr>
+            </thead>
+            <tbody id="taulaBody" class="divide-y divide-slate-200">
+              <tr><td colspan="8" class="p-4 text-center text-slate-400">Carregant dades...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- Modal d'Incidència (Branca NO - BPMN 2.0) -->
+    <div id="modalIncidencia" class="fixed inset-0 bg-slate-900/50 hidden flex items-center justify-center p-4 z-50">
+      <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+        <h3 class="font-bold text-lg text-slate-800">Registrar Incidència de Factura</h3>
+        <p class="text-xs text-slate-500">Enviarà un correu automàtic de requeriment d'esmena al proveïdor/docent.</p>
+        <input type="hidden" id="incidenciaFacturaId">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Motiu de la incidència:</label>
+          <select id="selectMotiu" class="w-full border rounded-lg p-2 text-xs bg-white">
+            <option value="Material o servei no rebut de conformitat">Material o servei no rebut de conformitat</option>
+            <option value="Import total o desglossament d'IVA incorrecte">Import total o desglossament d'IVA incorrecte</option>
+            <option value="Manca de concepte o justificació de partida">Manca de concepte o justificació de partida</option>
+            <option value="Altres incidències tècniques/administratives">Altres incidències tècniques/administratives</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Detall de l'esmena requerida:</label>
+          <textarea id="textDetall" class="w-full border rounded-lg p-2 text-xs" rows="3" placeholder="Indica les instruccions directes..."></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Correu electrònic de notificació:</label>
+          <input type="email" id="emailNotificacio" class="w-full border rounded-lg p-2 text-xs" placeholder="proveidor@exemple.com / docent@xtec.cat">
+        </div>
+        <div class="flex justify-end gap-2">
+          <button onclick="tancarModal()" class="px-3 py-1.5 rounded-lg text-xs bg-slate-200 hover:bg-slate-300">Cancel·lar</button>
+          <button onclick="enviarIncidencia()" class="px-3 py-1.5 rounded-lg text-xs bg-rose-600 hover:bg-rose-700 text-white font-semibold">Enviar Requeriment</button>
+        </div>
+      </div>
+    </div>
+
+    <?!= include('JavaScript'); ?>
+  </body>
+</html>
