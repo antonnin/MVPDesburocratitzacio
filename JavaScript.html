@@ -1,0 +1,112 @@
+<script>
+  window.onload = function() {
+    carregarDades();
+  };
+
+  function carregarDades() {
+    google.script.run
+      .withSuccessHandler(renderitzarDashboard)
+      .withFailureHandler(function(err){ console.error("Error saldos:", err); })
+      .obtenirSaldosPressupostaris();
+
+    google.script.run
+      .withSuccessHandler(renderitzarTaula)
+      .withFailureHandler(function(err){ alert("Error carregant la taula de la BD: " + err); })
+      .obtenirFacturesPerDashboard();
+  }
+
+  function renderitzarDashboard(s) {
+    if (!s) return;
+    document.getElementById('cardPendents').innerText = s.PENDENTS_VALIDACIO || 0;
+    document.getElementById('cardIncidencies').innerText = s.AMB_INCIDENCIA || 0;
+    document.getElementById('cardProa').innerText = (s.PROA_MOTXILLA || 0).toFixed(2) + ' €';
+    document.getElementById('cardTotal').innerText = (s.TOTAL_EXECUTAT || 0).toFixed(2) + ' €';
+  }
+
+  function renderitzarTaula(factures) {
+    const tbody = document.getElementById('taulaBody');
+    if (!factures || factures.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="p-4 text-center text-slate-400">No hi ha factures registrades a la BD.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = factures.map(f => `
+      <tr class="hover:bg-slate-50">
+        <td class="p-3">${f.dataEmissio || f.dataIngesta}</td>
+        <td class="p-3">
+          <div class="font-bold text-slate-700">${f.proveidor}</div>
+          <div class="text-[10px] text-slate-400">${f.nif}</div>
+        </td>
+        <td class="p-3 font-mono">${f.numFactura}</td>
+        <td class="p-3 max-w-xs truncate" title="${f.concepte}">${f.concepte}</td>
+        <td class="p-3 font-bold">${parseFloat(f.total || 0).toFixed(2)} €</td>
+        <td class="p-3">
+          <select id="partida_${f.id}" class="border rounded p-1 text-xs bg-white">
+            <option value="PROA_2026_MOTXILLA" ${f.partida === 'PROA_2026_MOTXILLA' ? 'selected' : ''}>PROA+ Motxilles</option>
+            <option value="PROA_2026_TALLERS" ${f.partida === 'PROA_2026_TALLERS' ? 'selected' : ''}>PROA+ Tallers</option>
+            <option value="ORDINARI_MATERIAL_DOCENT" ${f.partida === 'ORDINARI_MATERIAL_DOCENT' ? 'selected' : ''}>Ordinari Material</option>
+            <option value="ORDINARI_MANTENIMENT_IT" ${f.partida === 'ORDINARI_MANTENIMENT_IT' ? 'selected' : ''}>Ordinari Manteniment IT</option>
+            <option value="PENDENT_ASSIGNACIO" ${f.partida === 'PENDENT_ASSIGNACIO' ? 'selected' : ''}>Pendent Assignació</option>
+          </select>
+        </td>
+        <td class="p-3">
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+            f.estat === 'Aprovada per Pagar' ? 'badge-aprovada' :
+            (f.estat && f.estat.includes('Incidència')) ? 'badge-incidencia' : 'badge-pendent'
+          }">${f.estat}</span>
+        </td>
+        <td class="p-3 text-center space-x-1">
+          <a href="${f.driveUrl}" target="_blank" class="p-1 text-blue-600 hover:text-blue-800 text-xs font-semibold" title="Veure PDF">📄 Drive</a>
+          <button onclick="aprovar('${f.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] px-2 py-1 rounded font-semibold">Aprovar</button>
+          <button onclick="obrirModalIncidencia('${f.id}')" class="bg-rose-500 hover:bg-rose-600 text-white text-[10px] px-2 py-1 rounded font-semibold">Incidència</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function aprovar(idFactura) {
+    const partida = document.getElementById('partida_' + idFactura).value;
+    google.script.run
+      .withSuccessHandler(res => {
+        alert(res.message);
+        carregarDades();
+      })
+      .withFailureHandler(err => alert("Error: " + err))
+      .aprovarFactura(idFactura, partida);
+  }
+
+  function obrirModalIncidencia(idFactura) {
+    document.getElementById('incidenciaFacturaId').value = idFactura;
+    document.getElementById('modalIncidencia').classList.remove('hidden');
+  }
+
+  function tancarModal() {
+    document.getElementById('modalIncidencia').classList.add('hidden');
+  }
+
+  function enviarIncidencia() {
+    const id = document.getElementById('incidenciaFacturaId').value;
+    const motiu = document.getElementById('selectMotiu').value + ': ' + document.getElementById('textDetall').value;
+    const email = document.getElementById('emailNotificacio').value;
+
+    google.script.run
+      .withSuccessHandler(res => {
+        alert(res.message);
+        tancarModal();
+        carregarDades();
+      })
+      .withFailureHandler(err => alert("Error: " + err))
+      .registrarIncidenciaFactura(id, motiu, email);
+  }
+
+  function executarExportacioEsfera() {
+    google.script.run
+      .withSuccessHandler(res => {
+        alert(res.message);
+        if (res.fileUrl) window.open(res.fileUrl, '_blank');
+        carregarDades();
+      })
+      .withFailureHandler(err => alert("Error: " + err))
+      .generarCsvEsfera();
+  }
+</script>
